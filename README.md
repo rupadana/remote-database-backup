@@ -12,6 +12,8 @@ Designed for efficiency and reliability, [RDB]() is the perfect solution for bus
 ## Prerequisites
 You must install `mysql-client` and `postgresql-client` since this project uses `mysqldump` and `pg_dump`.
 
+To move backups to S3 or Google Drive, also install [`rclone`](https://rclone.org/install/) (already in the Docker image).
+
 ## Installation
 
 Clone the repository
@@ -46,6 +48,14 @@ You can easly adding your custom runner by extends class `AbstractBackupRunner` 
 \App\Filament\Resources\DatabaseResource\Services\Backup\BackupRunner::register(CustomBackupRunner::class);
 ```
 
+
+## Cloud Storage
+
+Edit a database and fill in the **Cloud Storage** section. Once a backup is done the file is moved there and the local copy is deleted; if the upload fails the local copy stays.
+
+- **S3**: AWS, or any S3-compatible service by filling in the endpoint.
+- **Google Drive, personal account**: run `rclone authorize "drive"` on a computer with a browser and paste the JSON token.
+- **Google Drive, Shared Drive**: paste a service account JSON key and give that account access to the folder. Service accounts have no storage quota of their own, so a personal "My Drive" folder will not work.
 
 ## Code of Conduct
 

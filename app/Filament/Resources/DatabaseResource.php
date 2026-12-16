@@ -8,9 +8,13 @@ use App\Filament\Resources\DatabaseResource\Services\Backup\AbstractBackupRunner
 use App\Filament\Resources\DatabaseResource\Services\Backup\BackupRunner;
 use App\Models\Database;
 use Filament\Forms\Components\Builder;
+use Filament\Forms\Components\Group;
+use Filament\Forms\Components\Section;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Form;
+use Filament\Forms\Get;
 use Filament\Resources\Pages\Page;
 use Filament\Resources\Resource;
 use Filament\Tables;
@@ -53,6 +57,39 @@ class DatabaseResource extends Resource
                             ->toArray()
                     )
                     ->maxItems(1),
+                Section::make('Cloud Storage')
+                    ->description('Setelah backup selesai, file dipindah ke sini dan salinan lokal dihapus. Jika upload gagal, file lokal tetap ada.')
+                    ->columns(2)
+                    ->schema([
+                        Select::make('storage.driver')
+                            ->label('Tujuan')
+                            ->options(['s3' => 'S3 / S3-compatible', 'drive' => 'Google Drive'])
+                            ->placeholder('Simpan lokal saja')
+                            ->live()
+                            ->columnSpanFull(),
+                        Group::make([
+                            TextInput::make('storage.bucket')->required(),
+                            TextInput::make('storage.region')->default('us-east-1')->required(),
+                            TextInput::make('storage.key')->label('Access Key ID')->required(),
+                            TextInput::make('storage.secret')->label('Secret Access Key')->password()->revealable()->required(),
+                            TextInput::make('storage.endpoint')->url()->helperText('Kosongkan untuk AWS. Isi untuk MinIO, R2, Wasabi, dll.'),
+                            TextInput::make('storage.folder')->helperText('Opsional, contoh: backup/produksi'),
+                        ])->columns(2)->columnSpanFull()->visible(fn (Get $get) => $get('storage.driver') === 's3'),
+                        Group::make([
+                            TextInput::make('storage.folder_id')
+                                ->label('Folder ID')
+                                ->helperText('Bagian akhir URL folder: drive.google.com/drive/folders/<ID>')
+                                ->required(),
+                            Textarea::make('storage.credentials')
+                                ->label('Kredensial (JSON)')
+                                ->helperText('Akun pribadi: token hasil perintah rclone authorize "drive". Shared Drive: JSON service account yang sudah diberi akses ke folder.')
+                                ->json()
+                                ->required()
+                                ->columnSpanFull(),
+                            TextInput::make('storage.client_id')->label('OAuth Client ID')->helperText('Isi hanya jika token dibuat dengan client ID sendiri.'),
+                            TextInput::make('storage.client_secret')->label('OAuth Client Secret')->password()->revealable(),
+                        ])->columns(2)->columnSpanFull()->visible(fn (Get $get) => $get('storage.driver') === 'drive'),
+                    ]),
             ]);
     }
 

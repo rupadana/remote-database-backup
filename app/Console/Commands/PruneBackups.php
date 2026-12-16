@@ -36,13 +36,7 @@ class PruneBackups extends Command
                 $database->backup_histories()
                     ->where('created_at', '<', $cutoff)
                     ->get()
-                    ->each(function ($history) {
-                        try {
-                            @unlink($history->path.'/'.$history->filename);
-                        } finally {
-                            $history->delete();
-                        }
-                    });
+                    ->each(fn ($history) => $history->delete());
             });
     }
 }

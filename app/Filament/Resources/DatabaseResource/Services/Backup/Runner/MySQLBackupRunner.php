@@ -7,7 +7,6 @@ use Carbon\Carbon;
 use Exception;
 use Filament\Forms\Components\Builder\Block;
 use Filament\Forms\Components\TextInput;
-use Illuminate\Support\Facades\File;
 
 class MySQLBackupRunner extends AbstractBackupRunner
 {
@@ -38,9 +37,6 @@ class MySQLBackupRunner extends AbstractBackupRunner
 
         $sqlFile = $path.'/'.substr($filename, 0, -3);
 
-        // A dump left behind by a previous failed run would otherwise be appended to
-        File::delete($sqlFile);
-
         // Base command shared by all dumps
         $baseCommand = 'mariadb-dump'.
             // Without this, binary/blob columns are written as raw bytes, the dump
@@ -59,10 +55,7 @@ class MySQLBackupRunner extends AbstractBackupRunner
             $this->structureOnlyTables($options)
         ));
 
-        $this->shell($baseCommand.$ignoreData.' '.escapeshellarg($options['database']).' > '.escapeshellarg($sqlFile), $env);
-
-        // Compress the dump
-        $this->shell('gzip -f '.escapeshellarg($sqlFile));
+        $this->dumpCompressed($baseCommand.$ignoreData.' '.escapeshellarg($options['database']), $sqlFile, $env);
 
         // Return the path and filename of the backup
         return [

@@ -14,7 +14,8 @@ class DatabaseBackupJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    public $timeout = 300;
+    // Dump + gzip may take 3600s each; keep below retry_after in config/queue.php
+    public $timeout = 7260;
 
     /**
      * Create a new job instance.
@@ -37,11 +38,16 @@ class DatabaseBackupJob implements ShouldQueue
             if ($runner) {
                 $filesize = filesize($runner['path'] . '/'. $runner['filename']);
 
-                $record->backup_histories()->create([
+                $history = $record->backup_histories()->create([
                     'path' => $runner['path'],
                     'filename' => $runner['filename'],
                     'filesize' => $filesize,
                 ]);
+
+                // Separate job, so a failed upload is retried without dumping again
+                if ($record->storage['driver'] ?? null) {
+                    UploadBackupJob::dispatch($history->id);
+                }
             }
         }
     }

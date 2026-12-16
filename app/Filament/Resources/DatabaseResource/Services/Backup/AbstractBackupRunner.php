@@ -9,6 +9,7 @@ use Filament\Forms\Components\Hidden;
 use Filament\Forms\Get;
 use Filament\Forms\Set;
 use Filament\Notifications\Notification;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 
 abstract class AbstractBackupRunner
@@ -60,6 +61,21 @@ abstract class AbstractBackupRunner
             ->timeout(3600) // Laravel defaults to 60s; a real dump takes longer
             ->run($command)
             ->throw();
+    }
+
+    /**
+     * Dump to $sqlFile, compress it to $sqlFile.gz, and never leave the raw .sql behind.
+     *
+     * @param  array<string, string>  $env
+     */
+    protected function dumpCompressed(string $dumpCommand, string $sqlFile, array $env): void
+    {
+        try {
+            $this->shell($dumpCommand.' > '.escapeshellarg($sqlFile), $env);
+            $this->shell('gzip -f '.escapeshellarg($sqlFile));
+        } finally {
+            File::delete($sqlFile);
+        }
     }
 
     /**

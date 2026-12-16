@@ -3,15 +3,11 @@
 namespace App\Filament\Resources\DatabaseResource\Pages;
 
 use App\Filament\Resources\DatabaseResource;
-use App\Models\BackupHistory as ModelsBackupHistory;
-use App\Models\Database;
-use Exception;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\Pages\ManageRelatedRecords;
 use Filament\Tables;
 use Filament\Tables\Table;
-use Illuminate\Support\Collection;
 
 class BackupHistory extends ManageRelatedRecords
 {
@@ -44,6 +40,10 @@ class BackupHistory extends ManageRelatedRecords
                 Tables\Columns\TextColumn::make('filename'),
                 Tables\Columns\TextColumn::make('filesize')
                     ->formatStateUsing(fn(int $state) => $this->formatSizeUnits($state)),
+                Tables\Columns\TextColumn::make('cloud_path')
+                    ->label('Lokasi')
+                    ->default('Lokal')
+                    ->formatStateUsing(fn (string $state) => $state === 'Lokal' ? $state : 'Cloud: '.$state),
                 Tables\Columns\TextColumn::make('created_at'),
             ])
             ->actions([
@@ -51,27 +51,11 @@ class BackupHistory extends ManageRelatedRecords
                     ->label('Download')
                     ->url(fn(\App\Models\BackupHistory $record) => url('/download/' . $record->filename))
                     ->openUrlInNewTab(),
-                Tables\Actions\DeleteAction::make()
-                    ->before(function (ModelsBackupHistory $record) {
-                        try {
-                            unlink(storage_path('databases/' . $record->filename));
-                        } catch (Exception $e) {
-                        }
-                    }),
+                Tables\Actions\DeleteAction::make(),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
-                    Tables\Actions\DeleteBulkAction::make()
-                        ->before(function (Collection $records) {
-                            $records->each(
-                                function (ModelsBackupHistory $record) {
-                                    try {
-                                        unlink(storage_path('databases/' . $record->filename));
-                                    } catch (Exception $e) {
-                                    }
-                                }
-                            );
-                        }),
+                    Tables\Actions\DeleteBulkAction::make(),
                 ]),
             ])
             ->defaultSort('created_at', 'desc');

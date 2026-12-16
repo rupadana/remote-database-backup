@@ -38,7 +38,9 @@ return [
             'driver' => 'database',
             'table' => 'jobs',
             'queue' => 'default',
-            'retry_after' => 90,
+            // Must exceed the longest job $timeout, or a second worker picks up a
+            // job that is still running and the backup is made twice.
+            'retry_after' => 7500,
             'after_commit' => false,
         ],
 
@@ -66,7 +68,7 @@ return [
             'driver' => 'redis',
             'connection' => 'default',
             'queue' => env('REDIS_QUEUE', 'default'),
-            'retry_after' => 90,
+            'retry_after' => 7500, // see "database" above
             'block_for' => null,
             'after_commit' => false,
         ],

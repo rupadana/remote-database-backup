@@ -15,10 +15,12 @@ class Database extends Model
         'cron',
         'retention_days',
         'data',
+        'storage',
     ];
 
     protected $casts = [
         'data' => 'array',
+        'storage' => 'encrypted:array',
         'retention_days' => 'integer',
     ];
 

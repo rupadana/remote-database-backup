@@ -6,7 +6,6 @@ use App\Filament\Resources\DatabaseResource\Services\Backup\AbstractBackupRunner
 use Carbon\Carbon;
 use Filament\Forms\Components\Builder\Block;
 use Filament\Forms\Components\TextInput;
-use Illuminate\Support\Facades\File;
 
 class PostgreSQLBackupRunner extends AbstractBackupRunner
 {
@@ -28,9 +27,6 @@ class PostgreSQLBackupRunner extends AbstractBackupRunner
 
         $sqlFile = $path.'/'.substr($filename, 0, -3);
 
-        // A dump left behind by a previous failed run would otherwise be appended to
-        File::delete($sqlFile);
-
         $baseCommand = 'pg_dump --username='.escapeshellarg($options['username']).
             ' --port='.escapeshellarg($options['port'] ?: '5432').
             ' --host='.escapeshellarg($options['host']).
@@ -45,9 +41,7 @@ class PostgreSQLBackupRunner extends AbstractBackupRunner
             $this->structureOnlyTables($options)
         ));
 
-        $this->shell($baseCommand.$excludeData.' > '.escapeshellarg($sqlFile), $env);
-
-        $this->shell('gzip -f '.escapeshellarg($sqlFile));
+        $this->dumpCompressed($baseCommand.$excludeData, $sqlFile, $env);
 
         return [
             'path' => $path,

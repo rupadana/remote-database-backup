@@ -5,7 +5,8 @@ ENV COMPOSER_ALLOW_SUPERUSER=1
 RUN apk add \ 
     supervisor \
     mysql-client \ 
-    postgresql-client
+    postgresql-client \
+    rclone
 
 ENV SERVER_NAME=:80
 
