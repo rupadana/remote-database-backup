@@ -22,6 +22,7 @@ use Filament\Resources\Pages\Page;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 class DatabaseResource extends Resource
@@ -61,89 +62,94 @@ class DatabaseResource extends Resource
                             ->toArray()
                     )
                     ->maxItems(1),
-                Repeater::make('storage')
-                    ->label('Tujuan Penyimpanan')
-                    ->helperText('Backup dikirim ke semua tujuan. Kosongkan untuk menyimpan di lokal saja. Jika ada tujuan cloud, salinan lokal dihapus setelah semua upload berhasil, kecuali Lokal ikut ditambahkan. File di tujuan yang dihapus dari daftar ini tidak lagi dikelola aplikasi.')
-                    ->addActionLabel('Tambah tujuan')
-                    ->itemLabel(fn (array $state) => CloudStorage::label($state))
-                    ->defaultItems(0)
-                    ->extraItemActions([
-                        Action::make('editAsText')
-                            ->label('Edit sebagai teks')
-                            ->tooltip('Edit sebagai teks (.env / JSON)')
-                            ->icon('heroicon-o-code-bracket')
-                            ->modalDescription('Salin dari sini, atau tempel .env / JSON untuk mengisi form. Setelah itu simpan database seperti biasa.')
-                            ->modalSubmitActionLabel('Isi form')
-                            ->fillForm(fn (array $arguments, Repeater $component) => [
-                                'text' => CloudStorage::toEnv($component->getState()[$arguments['item']]),
-                            ])
-                            ->form([
-                                Textarea::make('text')
-                                    ->hiddenLabel()
-                                    ->rows(10)
-                                    ->extraInputAttributes(['class' => 'font-mono', 'spellcheck' => 'false'])
-                                    ->helperText('S3: AWS_*. Google Drive: GOOGLE_DRIVE_*, atau langsung JSON token / service account.')
-                                    ->required()
-                                    ->rule(fn () => function (string $attribute, $value, \Closure $fail) {
-                                        try {
-                                            CloudStorage::parse($value);
-                                        } catch (\Throwable) {
-                                            $fail('Teks tidak terbaca sebagai .env atau JSON, atau tidak berisi konfigurasi S3 / Google Drive.');
-                                        }
-                                    }),
-                            ])
-                            ->action(function (array $arguments, array $data, Repeater $component) {
-                                $items = $component->getState();
-                                $old = $items[$arguments['item']];
-                                $new = CloudStorage::parse($data['text']);
+                static::storageField(),
+            ]);
+    }
 
-                                // Bare Google credentials carry no folder: keep what the form already has
-                                $keep = array_keys($new) === ['driver', 'credentials'] ? $old : ['id' => $old['id']];
-
-                                $items[$arguments['item']] = [
-                                    ...array_fill_keys(array_keys($old), null),
-                                    'region' => 'us-east-1',
-                                    ...$keep,
-                                    ...$new,
-                                ];
-                                $component->state($items);
+    public static function storageField(): Repeater
+    {
+        return Repeater::make('storage')
+            ->label('Tujuan Penyimpanan')
+            ->helperText('Backup dikirim ke semua tujuan. Kosongkan untuk menyimpan di lokal saja. Jika ada tujuan cloud, salinan lokal dihapus setelah semua upload berhasil, kecuali Lokal ikut ditambahkan. File di tujuan yang dihapus dari daftar ini tidak lagi dikelola aplikasi.')
+            ->addActionLabel('Tambah tujuan')
+            ->itemLabel(fn (array $state) => CloudStorage::label($state))
+            ->defaultItems(0)
+            ->extraItemActions([
+                Action::make('editAsText')
+                    ->label('Edit sebagai teks')
+                    ->tooltip('Edit sebagai teks (.env / JSON)')
+                    ->icon('heroicon-o-code-bracket')
+                    ->modalDescription('Salin dari sini, atau tempel .env / JSON untuk mengisi form. Setelah itu simpan database seperti biasa.')
+                    ->modalSubmitActionLabel('Isi form')
+                    ->fillForm(fn (array $arguments, Repeater $component) => [
+                        'text' => CloudStorage::toEnv($component->getState()[$arguments['item']]),
+                    ])
+                    ->form([
+                        Textarea::make('text')
+                            ->hiddenLabel()
+                            ->rows(10)
+                            ->extraInputAttributes(['class' => 'font-mono', 'spellcheck' => 'false'])
+                            ->helperText('S3: AWS_*. Google Drive: GOOGLE_DRIVE_*, atau langsung JSON token / service account.')
+                            ->required()
+                            ->rule(fn () => function (string $attribute, $value, \Closure $fail) {
+                                try {
+                                    CloudStorage::parse($value);
+                                } catch (\Throwable) {
+                                    $fail('Teks tidak terbaca sebagai .env atau JSON, atau tidak berisi konfigurasi S3 / Google Drive.');
+                                }
                             }),
                     ])
-                    ->reorderable(false)
-                    ->collapsible()
-                    ->columns(2)
-                    ->columnSpanFull()
-                    ->schema([
-                        Hidden::make('id')->default(fn () => (string) Str::uuid()),
-                        Select::make('driver')
-                            ->label('Tujuan')
-                            ->options(['local' => 'Lokal (server ini)', 's3' => 'S3 / S3-compatible', 'drive' => 'Google Drive'])
-                            ->required()
-                            ->live()
-                            ->columnSpanFull(),
-                        Group::make([
-                            TextInput::make('bucket')->required(),
-                            TextInput::make('region')->default('us-east-1')->required(),
-                            TextInput::make('key')->label('Access Key ID')->required(),
-                            TextInput::make('secret')->label('Secret Access Key')->password()->revealable()->required(),
-                            TextInput::make('endpoint')->url()->helperText('Kosongkan untuk AWS. Isi untuk MinIO, R2, Wasabi, dll.'),
-                            TextInput::make('folder')->helperText('Opsional, contoh: backup/produksi'),
-                        ])->columns(2)->columnSpanFull()->visible(fn (Get $get) => $get('driver') === 's3'),
-                        Group::make([
-                            TextInput::make('folder_id')
-                                ->label('Folder ID')
-                                ->helperText('Bagian akhir URL folder: drive.google.com/drive/folders/<ID>')
-                                ->required(),
-                            Textarea::make('credentials')
-                                ->label('Kredensial (JSON)')
-                                ->helperText('Akun pribadi: token hasil perintah rclone authorize "drive". Shared Drive: JSON service account yang sudah diberi akses ke folder.')
-                                ->json()
-                                ->required()
-                                ->columnSpanFull(),
-                            TextInput::make('client_id')->label('OAuth Client ID')->helperText('Isi hanya jika token dibuat dengan client ID sendiri.'),
-                            TextInput::make('client_secret')->label('OAuth Client Secret')->password()->revealable(),
-                        ])->columns(2)->columnSpanFull()->visible(fn (Get $get) => $get('driver') === 'drive'),
-                    ]),
+                    ->action(function (array $arguments, array $data, Repeater $component) {
+                        $items = $component->getState();
+                        $old = $items[$arguments['item']];
+                        $new = CloudStorage::parse($data['text']);
+
+                        // Bare Google credentials carry no folder: keep what the form already has
+                        $keep = array_keys($new) === ['driver', 'credentials'] ? $old : ['id' => $old['id']];
+
+                        $items[$arguments['item']] = [
+                            ...array_fill_keys(array_keys($old), null),
+                            'region' => 'us-east-1',
+                            ...$keep,
+                            ...$new,
+                        ];
+                        $component->state($items);
+                    }),
+            ])
+            ->reorderable(false)
+            ->collapsible()
+            ->columns(2)
+            ->columnSpanFull()
+            ->schema([
+                Hidden::make('id')->default(fn () => (string) Str::uuid()),
+                Select::make('driver')
+                    ->label('Tujuan')
+                    ->options(['local' => 'Lokal (server ini)', 's3' => 'S3 / S3-compatible', 'drive' => 'Google Drive'])
+                    ->required()
+                    ->live()
+                    ->columnSpanFull(),
+                Group::make([
+                    TextInput::make('bucket')->required(),
+                    TextInput::make('region')->default('us-east-1')->required(),
+                    TextInput::make('key')->label('Access Key ID')->required(),
+                    TextInput::make('secret')->label('Secret Access Key')->password()->revealable()->required(),
+                    TextInput::make('endpoint')->url()->helperText('Kosongkan untuk AWS. Isi untuk MinIO, R2, Wasabi, dll.'),
+                    TextInput::make('folder')->helperText('Opsional, contoh: backup/produksi'),
+                ])->columns(2)->columnSpanFull()->visible(fn (Get $get) => $get('driver') === 's3'),
+                Group::make([
+                    TextInput::make('folder_id')
+                        ->label('Folder ID')
+                        ->helperText('Bagian akhir URL folder: drive.google.com/drive/folders/<ID>')
+                        ->required(),
+                    Textarea::make('credentials')
+                        ->label('Kredensial (JSON)')
+                        ->helperText('Akun pribadi: token hasil perintah rclone authorize "drive". Shared Drive: JSON service account yang sudah diberi akses ke folder.')
+                        ->json()
+                        ->required()
+                        ->columnSpanFull(),
+                    TextInput::make('client_id')->label('OAuth Client ID')->helperText('Isi hanya jika token dibuat dengan client ID sendiri.'),
+                    TextInput::make('client_secret')->label('OAuth Client Secret')->password()->revealable(),
+                ])->columns(2)->columnSpanFull()->visible(fn (Get $get) => $get('driver') === 'drive'),
             ]);
     }
 
@@ -188,6 +194,20 @@ class DatabaseResource extends Resource
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
+                    Tables\Actions\BulkAction::make('setStorage')
+                        ->label('Atur tujuan penyimpanan')
+                        ->icon('heroicon-o-cloud-arrow-up')
+                        ->authorize(fn () => auth()->user()->can('update_database'))
+                        ->modalDescription('Menggantikan seluruh tujuan di semua database yang dipilih. Form diisi dari database terpilih pertama yang sudah punya tujuan.')
+                        ->modalSubmitActionLabel('Terapkan ke semua')
+                        ->fillForm(fn (Collection $records) => [
+                            'storage' => $records->first(fn (Database $record) => filled($record->storage))?->storage ?? [],
+                        ])
+                        ->form([static::storageField()])
+                        ->action(fn (Collection $records, array $data) => $records->each->replaceStorage($data['storage'] ?? []))
+                        ->successNotificationTitle('Tujuan penyimpanan diperbarui')
+                        ->after(fn (Tables\Actions\BulkAction $action) => $action->success())
+                        ->deselectRecordsAfterCompletion(),
                     Tables\Actions\DeleteBulkAction::make(),
                 ]),
             ]);

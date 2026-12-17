@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use App\Services\CloudStorage;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 class Database extends Model
 {
@@ -34,6 +36,20 @@ class Database extends Model
     public function keepsLocalCopy(): bool
     {
         return collect($this->storage)->contains('driver', 'local');
+    }
+
+    /**
+     * Take over another database's destinations. Ids tie existing backups to a
+     * destination, so one that is already here (same place) keeps its id.
+     */
+    public function replaceStorage(array $destinations): void
+    {
+        $ids = collect($this->storage)->mapWithKeys(fn (array $old) => [CloudStorage::label($old) => $old['id']]);
+
+        $this->update(['storage' => array_map(
+            fn (array $new) => ['id' => $ids->pull(CloudStorage::label($new)) ?? (string) Str::uuid()] + $new,
+            array_values($destinations)
+        )]);
     }
 
     public function backup_histories(): HasMany

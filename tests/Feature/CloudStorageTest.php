@@ -227,3 +227,36 @@ it('saves local as a destination from the form', function () {
 
     expect(Database::first()->keepsLocalCopy())->toBeTrue();
 });
+
+it('sets destinations on many databases at once', function () {
+    Gate::before(fn () => true);
+    $this->actingAs(User::factory()->create());
+    $history = backup($this->dir, [['key' => 'OLD'] + S3, DRIVE], ['cloud_paths' => ['one' => 'bkt/a.sql.gz']]);
+    $other = Database::create(['name' => 'y', 'storage' => null]);
+    $untouched = Database::create(['name' => 'z', 'storage' => null]);
+
+    $page = Livewire\Livewire::test(App\Filament\Resources\DatabaseResource\Pages\ListDatabases::class)
+        ->mountTableBulkAction('setStorage', [$history->database, $other]);
+
+    // Prefilled from the first one, and the text editor works inside the modal
+    $item = array_key_first($page->get('mountedTableBulkActionData.storage'));
+    $page->callFormComponentAction('storage', 'editAsText', ['text' => "AWS_BUCKET=bkt\nAWS_FOLDER=prod\nAWS_ACCESS_KEY_ID=NEW\nAWS_SECRET_ACCESS_KEY=S"], ['item' => $item], 'mountedTableBulkActionForm')
+        ->assertHasNoFormComponentActionErrors()
+        ->callMountedTableBulkAction()
+        ->assertHasNoTableBulkActionErrors()
+        ->assertNotified('Tujuan penyimpanan diperbarui');
+
+    expect($history->database->fresh()->storage)->toHaveCount(2)->{0}->toMatchArray(['id' => 'one', 'key' => 'NEW'])
+        ->and($history->fresh()->cloudCopies())->toHaveCount(1) // old backups stay reachable
+        ->and($other->fresh()->storage)->toHaveCount(2)->{0}->toMatchArray(['key' => 'NEW'])
+        ->and($other->fresh()->storage[0]['id'])->not->toBe('one')
+        ->and($untouched->fresh()->storage)->toBeNull();
+});
+
+it('hides the bulk action from users who may not edit databases', function () {
+    Gate::before(fn ($user, $ability) => $ability !== 'update_database');
+    $this->actingAs(User::factory()->create());
+
+    Livewire\Livewire::test(App\Filament\Resources\DatabaseResource\Pages\ListDatabases::class)
+        ->assertTableBulkActionHidden('setStorage');
+});
