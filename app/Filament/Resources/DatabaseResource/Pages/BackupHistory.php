@@ -40,10 +40,10 @@ class BackupHistory extends ManageRelatedRecords
                 Tables\Columns\TextColumn::make('filename'),
                 Tables\Columns\TextColumn::make('filesize')
                     ->formatStateUsing(fn(int $state) => $this->formatSizeUnits($state)),
-                Tables\Columns\TextColumn::make('cloud_path')
+                Tables\Columns\TextColumn::make('locations')
                     ->label('Lokasi')
-                    ->default('Lokal')
-                    ->formatStateUsing(fn (string $state) => $state === 'Lokal' ? $state : 'Cloud: '.$state),
+                    ->state(fn (\App\Models\BackupHistory $record) => $record->locations())
+                    ->listWithLineBreaks(),
                 Tables\Columns\TextColumn::make('created_at'),
             ])
             ->actions([

@@ -51,7 +51,23 @@ You can easly adding your custom runner by extends class `AbstractBackupRunner` 
 
 ## Cloud Storage
 
-Edit a database and fill in the **Cloud Storage** section. Once a backup is done the file is moved there and the local copy is deleted; if the upload fails the local copy stays.
+Edit a database and add one or more destinations under **Cloud Storage**. Every backup is sent to all of them, and the local copy is deleted once they all have it; if any upload fails the local copy stays. A failed upload is retried on its own.
+
+The `</>` button on a destination opens it as text: copy it from there, or paste `.env` or JSON to fill in the form.
+
+```dotenv
+AWS_BUCKET=my-backups
+AWS_DEFAULT_REGION=us-east-1
+AWS_ACCESS_KEY_ID=
+AWS_SECRET_ACCESS_KEY=
+AWS_ENDPOINT=
+AWS_FOLDER=production
+```
+
+```dotenv
+GOOGLE_DRIVE_FOLDER_ID=
+GOOGLE_DRIVE_CREDENTIALS='{"access_token":"..."}'
+```
 
 - **S3**: AWS, or any S3-compatible service by filling in the endpoint.
 - **Google Drive, personal account**: run `rclone authorize "drive"` on a computer with a browser and paste the JSON token.

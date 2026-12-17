@@ -44,9 +44,9 @@ class DatabaseBackupJob implements ShouldQueue
                     'filesize' => $filesize,
                 ]);
 
-                // Separate job, so a failed upload is retried without dumping again
-                if ($record->storage['driver'] ?? null) {
-                    UploadBackupJob::dispatch($history->id);
+                // One job per destination, so a failed upload is retried alone, without dumping again
+                foreach ($record->storage ?? [] as $destination) {
+                    UploadBackupJob::dispatch($history->id, $destination['id']);
                 }
             }
         }

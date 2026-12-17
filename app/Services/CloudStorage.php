@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Dotenv\Dotenv;
 use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\Process;
 
@@ -11,8 +12,83 @@ use Illuminate\Support\Facades\Process;
  */
 class CloudStorage
 {
-    public function __construct(protected array $config)
+    /** Field => name in .env text. The S3 names are Laravel's own. */
+    private const ENV = [
+        's3' => [
+            'bucket' => 'AWS_BUCKET',
+            'region' => 'AWS_DEFAULT_REGION',
+            'key' => 'AWS_ACCESS_KEY_ID',
+            'secret' => 'AWS_SECRET_ACCESS_KEY',
+            'endpoint' => 'AWS_ENDPOINT',
+            'folder' => 'AWS_FOLDER',
+        ],
+        'drive' => [
+            'folder_id' => 'GOOGLE_DRIVE_FOLDER_ID',
+            'credentials' => 'GOOGLE_DRIVE_CREDENTIALS',
+            'client_id' => 'GOOGLE_DRIVE_CLIENT_ID',
+            'client_secret' => 'GOOGLE_DRIVE_CLIENT_SECRET',
+        ],
+    ];
+
+    public function __construct(public readonly array $config)
     {
+    }
+
+    public static function label(array $config): string
+    {
+        return match ($config['driver'] ?? null) {
+            's3' => 'S3: '.implode('/', array_filter([$config['bucket'] ?? null, trim($config['folder'] ?? '', '/')])),
+            'drive' => 'Google Drive: '.($config['folder_id'] ?? ''),
+            default => 'Tujuan baru',
+        };
+    }
+
+    /**
+     * Read pasted .env or JSON text. Unrelated keys are ignored, so a whole .env
+     * works. Bare Google credentials JSON is accepted too.
+     */
+    public static function parse(string $text): array
+    {
+        $text = trim($text);
+
+        if (str_starts_with($text, '{')) {
+            $values = json_decode($text, true, flags: JSON_THROW_ON_ERROR);
+
+            if (($values['type'] ?? null) === 'service_account' || isset($values['access_token'])) {
+                return ['driver' => 'drive', 'credentials' => $text];
+            }
+        } else {
+            $values = Dotenv::parse($text);
+        }
+
+        foreach (['drive', 's3'] as $driver) {
+            $config = collect(self::ENV[$driver])
+                ->map(fn (string $env, string $field) => $values[$env] ?? $values[$field] ?? null)
+                ->map(fn ($value) => is_array($value) ? json_encode($value, JSON_UNESCAPED_SLASHES) : $value)
+                ->filter(fn ($value) => filled($value));
+
+            if ($config->isNotEmpty()) {
+                return ['driver' => $driver, ...$config];
+            }
+        }
+
+        throw new \InvalidArgumentException('No known cloud storage keys found');
+    }
+
+    public static function toEnv(array $config): string
+    {
+        return collect(self::ENV[$config['driver'] ?? null] ?? self::ENV['s3'])
+            ->map(function (string $env, string $field) use ($config) {
+                $value = (string) ($config[$field] ?? '');
+
+                // .env values are single-line; Google's JSON is often pretty-printed
+                if ($field === 'credentials' && is_array($json = json_decode($value, true))) {
+                    $value = json_encode($json, JSON_UNESCAPED_SLASHES);
+                }
+
+                return $env.'='.(str_contains($value, "'") ? '"'.addcslashes($value, '\\"$').'"' : "'$value'");
+            })
+            ->implode("\n");
     }
 
     /** Upload and return the remote path. */
