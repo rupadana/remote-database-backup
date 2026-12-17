@@ -205,3 +205,25 @@ it('fills the form from pasted text and rejects nonsense', function () {
         ['id' => 'one', 'driver' => 's3', 'bucket' => 'new', 'region' => 'us-east-1', 'key' => 'K', 'secret' => 'S', 'endpoint' => null, 'folder' => null]
     );
 });
+
+it('keeps the local copy when local is one of the destinations', function () {
+    Process::fake();
+    $history = backup($this->dir, [['id' => 'l', 'driver' => 'local'], S3]);
+
+    expect($history->database->cloudDestinations()->pluck('id')->all())->toBe(['one']);
+    (new UploadBackupJob($history->id, 'one'))->handle();
+
+    expect($history->refresh()->locations())->toBe(['Lokal', 'S3: bkt/prod']);
+});
+
+it('saves local as a destination from the form', function () {
+    Gate::before(fn () => true);
+    $this->actingAs(User::factory()->create());
+
+    Livewire\Livewire::test(CreateDatabase::class)
+        ->set('data.storage', ['a' => ['id' => 'l', 'driver' => 'local']])
+        ->fillForm(['name' => 'x', 'cron' => '0 0 * * *'])
+        ->call('create')->assertHasNoFormErrors();
+
+    expect(Database::first()->keepsLocalCopy())->toBeTrue();
+});

@@ -51,7 +51,7 @@ You can easly adding your custom runner by extends class `AbstractBackupRunner` 
 
 ## Cloud Storage
 
-Edit a database and add one or more destinations under **Cloud Storage**. Every backup is sent to all of them, and the local copy is deleted once they all have it; if any upload fails the local copy stays. A failed upload is retried on its own.
+Edit a database and add one or more destinations under **Tujuan Penyimpanan**. Every backup is sent to all of them, and the local copy is deleted once they all have it; if any upload fails the local copy stays. Add **Lokal** as a destination to always keep the local copy; with no destinations, backups are only stored locally. A failed upload is retried on its own.
 
 The `</>` button on a destination opens it as text: copy it from there, or paste `.env` or JSON to fill in the form.
 

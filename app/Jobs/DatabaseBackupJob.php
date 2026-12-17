@@ -45,7 +45,7 @@ class DatabaseBackupJob implements ShouldQueue
                 ]);
 
                 // One job per destination, so a failed upload is retried alone, without dumping again
-                foreach ($record->storage ?? [] as $destination) {
+                foreach ($record->cloudDestinations() as $destination) {
                     UploadBackupJob::dispatch($history->id, $destination['id']);
                 }
             }

@@ -39,6 +39,7 @@ class CloudStorage
         return match ($config['driver'] ?? null) {
             's3' => 'S3: '.implode('/', array_filter([$config['bucket'] ?? null, trim($config['folder'] ?? '', '/')])),
             'drive' => 'Google Drive: '.($config['folder_id'] ?? ''),
+            'local' => 'Lokal',
             default => 'Tujuan baru',
         };
     }

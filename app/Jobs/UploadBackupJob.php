@@ -46,10 +46,10 @@ class UploadBackupJob implements ShouldQueue
             return $history;
         });
 
-        // The local copy goes only once every destination has the file
+        // The local copy goes only once every destination has the file, unless it was asked to stay
         $copies = $history?->cloudCopies()->count();
 
-        if ($copies && $copies === count($history->database->storage)) {
+        if ($copies && $copies === $history->database->cloudDestinations()->count() && ! $history->database->keepsLocalCopy()) {
             File::delete($history->localFile());
         }
     }

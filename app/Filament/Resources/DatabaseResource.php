@@ -62,8 +62,8 @@ class DatabaseResource extends Resource
                     )
                     ->maxItems(1),
                 Repeater::make('storage')
-                    ->label('Cloud Storage')
-                    ->helperText('Backup dikirim ke semua tujuan. Salinan lokal dihapus setelah semuanya berhasil. File di tujuan yang dihapus dari daftar ini tidak lagi dikelola aplikasi.')
+                    ->label('Tujuan Penyimpanan')
+                    ->helperText('Backup dikirim ke semua tujuan. Kosongkan untuk menyimpan di lokal saja. Jika ada tujuan cloud, salinan lokal dihapus setelah semua upload berhasil, kecuali Lokal ikut ditambahkan. File di tujuan yang dihapus dari daftar ini tidak lagi dikelola aplikasi.')
                     ->addActionLabel('Tambah tujuan')
                     ->itemLabel(fn (array $state) => CloudStorage::label($state))
                     ->defaultItems(0)
@@ -117,7 +117,7 @@ class DatabaseResource extends Resource
                         Hidden::make('id')->default(fn () => (string) Str::uuid()),
                         Select::make('driver')
                             ->label('Tujuan')
-                            ->options(['s3' => 'S3 / S3-compatible', 'drive' => 'Google Drive'])
+                            ->options(['local' => 'Lokal (server ini)', 's3' => 'S3 / S3-compatible', 'drive' => 'Google Drive'])
                             ->required()
                             ->live()
                             ->columnSpanFull(),
