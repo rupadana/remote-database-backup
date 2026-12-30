@@ -2,7 +2,6 @@
 
 namespace App\Filament\Resources\DatabaseResource\Actions;
 
-use App\Jobs\DatabaseBackupJob;
 use App\Models\Database;
 use Filament\Tables\Actions\Action;
 
@@ -14,14 +13,12 @@ class DatabaseBackupAction extends Action
         $this->name('backup-database');
 
         $this->action(function (Database $record) {
-            DatabaseBackupJob::dispatch($record->id);
+            $this->successNotificationTitle($record->requestBackup());
             $this->sendSuccessNotification();
         });
 
         $this->label('Backup Now');
 
         $this->color('success');
-
-        $this->successNotificationTitle('Backup scheduled');
     }
 }

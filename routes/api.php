@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\AgentController;
+use App\Http\Middleware\AuthenticateAgent;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -17,3 +19,11 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
     return $request->user();
 });
+
+// rdb-agent: push backups without giving this server the database credentials
+Route::prefix('agent')
+    ->middleware(AuthenticateAgent::class)
+    ->group(function () {
+        Route::get('config', [AgentController::class, 'config']);
+        Route::put('backups', [AgentController::class, 'storeBackup']);
+    });

@@ -31,24 +31,16 @@ class DatabaseBackupJob implements ShouldQueue
     {
         $record = Database::find($this->databaseId);
 
-        if ($record && $record->data !== null) {
-            $data = $record->data[0];
-            $runner = BackupRunner::of($data['type'], $data['data'])->run();
+        // Agent databases are dumped on the owner's server and pushed to the API
+        if (! $record || empty($record->data) || $record->isAgent()) {
+            return;
+        }
 
-            if ($runner) {
-                $filesize = filesize($runner['path'] . '/'. $runner['filename']);
+        $data = $record->data[0];
+        $runner = BackupRunner::of($data['type'], $data['data'])->run();
 
-                $history = $record->backup_histories()->create([
-                    'path' => $runner['path'],
-                    'filename' => $runner['filename'],
-                    'filesize' => $filesize,
-                ]);
-
-                // One job per destination, so a failed upload is retried alone, without dumping again
-                foreach ($record->cloudDestinations() as $destination) {
-                    UploadBackupJob::dispatch($history->id, $destination['id']);
-                }
-            }
+        if ($runner) {
+            $record->recordBackup($runner['path'], $runner['filename']);
         }
     }
 }

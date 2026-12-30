@@ -35,6 +35,9 @@ email : rupadana@codecrafters.id
 
 password : 12345678
 
+## Backup tanpa kredensial (rdb-agent)
+Kalau pemilik database tidak mau memberikan password, pilih tipe **Agent** saat membuat database, buat token lewat menu **Agent**, lalu pemilik memasang binary `rdb-agent` (dari GitHub Releases) di server mereka. Agent melakukan dump di sana dan mengirim filenya ke aplikasi ini; opsional dienkripsi dengan age. Detail: [agent/README.md](agent/README.md).
+
 ## Supervisor
 This project must use `supervisorctl` to manage database queues. Make sure you configure it itself.
 

@@ -167,6 +167,12 @@ class DatabaseResource extends Resource
                     ->label('Retensi (hari)')
                     ->placeholder('Selamanya')
                     ->sortable(),
+                Tables\Columns\TextColumn::make('agent_last_seen_at')
+                    ->label('Agent terakhir aktif')
+                    ->since()
+                    ->placeholder('-')
+                    ->tooltip(fn (Database $record) => $record->agent_last_seen_at?->toDateTimeString())
+                    ->sortable(),
 
             ])
             ->actions([
