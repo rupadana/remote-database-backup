@@ -55,7 +55,7 @@ class MySQLBackupRunner extends AbstractBackupRunner
             $this->structureOnlyTables($options)
         ));
 
-        $this->dumpCompressed($baseCommand.$ignoreData.' '.escapeshellarg($options['database']), $sqlFile, $env);
+        $filename = $this->dumpCompressed($baseCommand.$ignoreData.' '.escapeshellarg($options['database']), $sqlFile, $env);
 
         // Return the path and filename of the backup
         return [

@@ -37,7 +37,9 @@ class DatabaseBackupJob implements ShouldQueue
         }
 
         $data = $record->data[0];
-        $runner = BackupRunner::of($data['type'], $data['data'])->run();
+        $runner = BackupRunner::of($data['type'], $data['data'])
+            ->withArchivePassword($record->backup_password)
+            ->run();
 
         if ($runner) {
             $record->recordBackup($runner['path'], $runner['filename']);

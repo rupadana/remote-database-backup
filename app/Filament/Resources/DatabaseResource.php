@@ -49,6 +49,15 @@ class DatabaseResource extends Resource
                     ->numeric()
                     ->minValue(1)
                     ->nullable(),
+                TextInput::make('backup_password')
+                    ->label('Password File Backup')
+                    ->helperText('Opsional. Jika diisi, file backup berupa .zip terenkripsi AES-256 yang hanya bisa dibuka dengan password ini (pakai 7-Zip, WinRAR, atau Keka). Kosongkan untuk .sql.gz tanpa password. Simpan password di tempat aman: tanpa password, file tidak bisa dibuka. Berlaku untuk backup berikutnya, tidak untuk tipe Agent (Agent memakai enkripsi age di config-nya).')
+                    ->password()
+                    ->revealable()
+                    ->autocomplete('new-password')
+                    ->minLength(8)
+                    ->maxLength(255)
+                    ->nullable(),
                 Builder::make('data')
                     ->columnSpanFull()
                     ->blocks(

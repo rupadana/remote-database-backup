@@ -64,18 +64,70 @@ abstract class AbstractBackupRunner
     }
 
     /**
-     * Dump to $sqlFile, compress it to $sqlFile.gz, and never leave the raw .sql behind.
+     * Lock the backup file with a password: the result is an AES-256 zip
+     * (opens in 7-Zip, WinRAR, Keka, ...) instead of a plain .sql.gz.
+     */
+    public function withArchivePassword(?string $password): static
+    {
+        $this->archivePassword = filled($password) ? $password : null;
+
+        return $this;
+    }
+
+    protected ?string $archivePassword = null;
+
+    /**
+     * Dump to $sqlFile, compress it to $sqlFile.gz (or $sqlFile.zip with AES-256
+     * when a password is set), and never leave the raw .sql behind.
      *
      * @param  array<string, string>  $env
+     * @return string Filename of the finished backup
      */
-    protected function dumpCompressed(string $dumpCommand, string $sqlFile, array $env): void
+    protected function dumpCompressed(string $dumpCommand, string $sqlFile, array $env): string
     {
         try {
             $this->shell($dumpCommand.' > '.escapeshellarg($sqlFile), $env);
-            $this->shell('gzip -f '.escapeshellarg($sqlFile));
+
+            if ($this->archivePassword === null) {
+                $this->shell('gzip -f '.escapeshellarg($sqlFile));
+
+                return basename($sqlFile).'.gz';
+            }
+
+            return basename($this->zipEncrypted($sqlFile, $this->archivePassword));
         } finally {
             File::delete($sqlFile);
         }
+    }
+
+    /**
+     * Pack $file into $file.zip, encrypted with AES-256. ZipArchive (libzip)
+     * streams from disk on close(), so big dumps do not need memory, and the
+     * password never appears in a process list the way `7z -p...` would.
+     *
+     * @return string Path of the zip
+     */
+    protected function zipEncrypted(string $file, string $password): string
+    {
+        $zipFile = $file.'.zip';
+        $entry = basename($file);
+        $zip = new \ZipArchive;
+
+        try {
+            if ($zip->open($zipFile, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) !== true
+                || ! $zip->addFile($file, $entry)
+                || ! $zip->setCompressionName($entry, \ZipArchive::CM_DEFLATE)
+                || ! $zip->setEncryptionName($entry, \ZipArchive::EM_AES_256, $password)
+                || ! $zip->close()) {
+                throw new \RuntimeException('Gagal membuat zip terenkripsi: '.$zip->getStatusString());
+            }
+        } catch (\Throwable $e) {
+            File::delete($zipFile);
+
+            throw $e;
+        }
+
+        return $zipFile;
     }
 
     /**

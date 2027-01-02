@@ -35,6 +35,9 @@ email : rupadana@codecrafters.id
 
 password : 12345678
 
+## Password file backup
+Isi **Password File Backup** di form database agar backup MySQL/PostgreSQL disimpan sebagai `.sql.zip` terenkripsi AES-256, bukan `.sql.gz`. File itu hanya bisa dibuka dengan password tersebut (7-Zip, WinRAR, Keka; `7z x file.sql.zip` di Linux). Password disimpan terenkripsi di database aplikasi dan berlaku untuk backup berikutnya; backup lama tidak ikut terkunci. Tipe Agent memakai enkripsi age di config agent.
+
 ## Backup tanpa kredensial (rdb-agent)
 Kalau pemilik database tidak mau memberikan password, pilih tipe **Agent** saat membuat database, buat token lewat menu **Agent**, lalu pemilik memasang binary `rdb-agent` (dari GitHub Releases) di server mereka. Agent melakukan dump di sana dan mengirim filenya ke aplikasi ini; opsional dienkripsi dengan age. Detail: [agent/README.md](agent/README.md).
 

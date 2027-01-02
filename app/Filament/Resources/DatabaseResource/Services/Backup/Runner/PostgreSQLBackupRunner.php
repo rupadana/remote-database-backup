@@ -41,7 +41,7 @@ class PostgreSQLBackupRunner extends AbstractBackupRunner
             $this->structureOnlyTables($options)
         ));
 
-        $this->dumpCompressed($baseCommand.$excludeData, $sqlFile, $env);
+        $filename = $this->dumpCompressed($baseCommand.$excludeData, $sqlFile, $env);
 
         return [
             'path' => $path,

@@ -23,6 +23,7 @@ class Database extends Model
         'retention_days',
         'data',
         'storage',
+        'backup_password',
     ];
 
     protected $hidden = [
@@ -30,6 +31,8 @@ class Database extends Model
     ];
 
     protected $casts = [
+        // Filled = backup files are password-protected AES-256 zips
+        'backup_password' => 'encrypted',
         // Holds host, username and password of the source database
         'data' => 'encrypted:array',
         'storage' => 'encrypted:array',
